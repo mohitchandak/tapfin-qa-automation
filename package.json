@@ -1,0 +1,25 @@
+{
+  "name": "tapfin-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "UI, API and SQL data checks for the TapFin QA take-home",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "playwright test --project=api --project=data --project=ui",
+    "test:api-data": "playwright test --project=api --project=data",
+    "test:ui": "playwright test --project=ui",
+    "test:gate": "playwright test --project=data-gate",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/better-sqlite3": "7.6.13",
+    "@types/node": "^20.19.43",
+    "better-sqlite3": "11.10.0",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

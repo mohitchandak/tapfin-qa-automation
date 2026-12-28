@@ -1,0 +1,61 @@
+name: QA checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  api-and-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: API and SQL query tests
+        run: npm run test:api-data
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: reports/api-data
+      # The supplied CSVs contain real problems, so this step is expected to fail.
+      # It lists them on the run's summary page without blocking the pipeline.
+      - name: Data quality gate (fails on the supplied CSVs)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash # turns on pipefail, so tee does not hide the failure
+        run: npm run test:gate | tee "$GITHUB_STEP_SUMMARY"
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: reports/data-gate
+          NO_COLOR: '1'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: api-data-report
+          path: reports/
+
+  ui:
+    needs: api-and-data
+    # Runs after API/data even if they fail: an outage of the shared API should not hide UI results.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: UI tests (parallel, headless)
+        run: npm run test:ui -- --workers=4
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ui-report-and-failure-evidence
+          path: |
+            playwright-report/
+            test-results/
